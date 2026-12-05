@@ -26,6 +26,8 @@ export type VariantsClassNames<Variants extends VariantGroups> = {
 export type PatternResult<Variants extends VariantGroups> = {
   defaultClassName: string;
   variantClassNames: VariantsClassNames<Variants>;
+  variantOrder: Array<keyof Variants>;
+  conflicts: Array<[keyof Variants, keyof Variants]>;
   defaultVariants: VariantSelection<Variants>;
   compoundVariants: Array<[VariantSelection<Variants>, string]>;
 };
@@ -38,6 +40,16 @@ export interface CompoundVariant<Variants extends VariantGroups> {
 export type PatternOptions<Variants extends VariantGroups> = {
   base?: RecipeStyleRule;
   variants?: Variants;
+  /**
+   * Explicitly register pairs of variant groups whose classes can target the
+   * same CSS properties (e.g. when a variant value is a theme class name whose
+   * declarations are not visible at build time).
+   *
+   * The second group in each pair always wins: its class is emitted later in
+   * the generated stylesheet and, at runtime, the losing group's class is
+   * omitted whenever both groups have a selection.
+   */
+  conflicts?: Array<[keyof Variants, keyof Variants]>;
   defaultVariants?: VariantSelection<Variants>;
   compoundVariants?: Array<CompoundVariant<Variants>>;
 };

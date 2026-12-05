@@ -21,7 +21,7 @@ npm install @vanilla-extract/recipes
 
 Creates a multi-variant style function that can be used at runtime or statically in `.css.ts` files.
 
-Accepts an optional set of `base` styles, `variants`, `compoundVariants` and `defaultVariants`.
+Accepts an optional set of `base` styles, `variants`, `conflicts`, `compoundVariants` and `defaultVariants`.
 
 ```ts compiled
 // button.css.ts
@@ -124,6 +124,50 @@ The recipes function also exposes an array property `variants` that includes all
 button.variants();
 // -> ['color', 'size']
 ```
+
+## Variant conflicts
+
+When two variant groups can set the same CSS properties, the winning group can be registered explicitly with `conflicts`.
+
+Each entry is a tuple of variant group names where the second group always wins over the first. The groups are then emitted in precedence order, so the generated stylesheet and the runtime class name follow the same table. When both groups are selected at runtime, the losing group's class is omitted entirely.
+
+This is required when a variant value is an opaque class name, such as a theme class, whose declarations cannot be inspected at build time. Without an explicit registration there is no way to know that two classes target the same properties.
+
+```ts compiled
+// button.css.ts
+import { recipe } from '@vanilla-extract/recipes';
+import { dangerTheme, neutralTheme } from './themes.css.ts';
+
+export const button = recipe({
+  variants: {
+    size: {
+      small: {
+        background: 'navy',
+        color: 'white',
+        fontSize: 12
+      },
+      large: {
+        background: 'navy',
+        color: 'white',
+        fontSize: 24
+      }
+    },
+    tone: {
+      neutral: neutralTheme,
+      danger: dangerTheme
+    }
+  },
+
+  // `tone` always wins over `size` when both are selected
+  conflicts: [['size', 'tone']]
+});
+
+button({ size: 'large', tone: 'danger' });
+// Only the `tone` class is emitted alongside the base class;
+// the `size` class is suppressed because it would lose anyway.
+```
+
+The real class names remain available through `classNames`, even for groups that can be suppressed at runtime. `compoundVariants` are always evaluated last, so their styles are never skipped when a conflicting variant is suppressed.
 
 ## Recipe class name selection
 

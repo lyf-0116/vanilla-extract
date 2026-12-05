@@ -70,6 +70,11 @@ export const button = recipe(
       tone: 'calm',
     },
 
+    // `tone` values are theme class names whose declarations are not visible
+    // at build time, so the conflict is registered explicitly. `tone` must win
+    // over `size` whenever both groups set the same CSS properties.
+    conflicts: [['size', 'tone']],
+
     compoundVariants: [
       {
         variants: {

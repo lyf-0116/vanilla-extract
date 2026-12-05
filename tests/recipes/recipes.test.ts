@@ -4,7 +4,11 @@ import {
   empty,
   definedStringBase,
   definedStringBaseArray,
+  conflicting,
+  conflictingReversed,
+  numericKeys,
 } from './recipes.css';
+import { recipe } from '@vanilla-extract/recipes';
 
 describe('recipes', () => {
   it('should return default variants for no options', () => {
@@ -146,5 +150,103 @@ describe('recipes', () => {
         "recipes_basic_rounded_true__niwegb7",
       ]
     `);
+  });
+
+  it('should suppress the losing variant group when a conflict is active', () => {
+    expect(conflicting({ size: 'lg', tone: 'danger' })).toMatchInlineSnapshot(
+      `"recipes_conflicting__niwegbe recipes_conflicting_tone_danger__niwegbh"`,
+    );
+  });
+
+  it('should resolve conflicts independently of the runtime key order', () => {
+    expect(conflicting({ tone: 'danger', size: 'lg' })).toMatchInlineSnapshot(
+      `"recipes_conflicting__niwegbe recipes_conflicting_tone_danger__niwegbh"`,
+    );
+  });
+
+  it('should keep both groups when only one side of a conflict is selected', () => {
+    expect(conflicting({ size: 'lg' })).toMatchInlineSnapshot(
+      `"recipes_conflicting__niwegbe recipes_conflicting_size_lg__niwegbf"`,
+    );
+    expect(conflicting({ tone: 'danger' })).toMatchInlineSnapshot(
+      `"recipes_conflicting__niwegbe recipes_conflicting_tone_danger__niwegbh"`,
+    );
+  });
+
+  it('should emit classes in precedence order with no default variants', () => {
+    expect(conflicting()).toMatchInlineSnapshot(
+      `"recipes_conflicting__niwegbe"`,
+    );
+  });
+
+  it('should apply the same precedence when groups are declared in reverse', () => {
+    expect(
+      conflictingReversed({ size: 'lg', tone: 'danger' }),
+    ).toMatchInlineSnapshot(
+      `"recipes__niwegbj recipes_conflictingReversed_tone_danger__niwegbl"`,
+    );
+    expect(conflictingReversed.variants()).toMatchInlineSnapshot(`
+      [
+        "tone",
+        "size",
+      ]
+    `);
+  });
+
+  it('should follow the conflict table even with integer-like group keys', () => {
+    // `Object.keys` enumerates integer-like keys first in numeric order, so
+    // this is the order available to the runtime; it must not be confused
+    // with the groups' textual declaration order.
+    expect(numericKeys.variants()).toMatchInlineSnapshot(`
+      [
+        "1",
+        "2",
+        "named",
+      ]
+    `);
+
+    // The registered conflict is `['named', '2']`, so `named` loses whenever
+    // both groups are selected, despite being declared first in source.
+    expect(
+      numericKeys({ named: 'a', 1: 'a', 2: 'a' } as any),
+    ).toMatchInlineSnapshot(
+      `"recipes__niwegbm recipes_numericKeys_1_a__niwegbn recipes_numericKeys_2_a__niwegbp"`,
+    );
+
+    expect(numericKeys({ named: 'a', 2: 'a' } as any)).toMatchInlineSnapshot(
+      `"recipes__niwegbm recipes_numericKeys_2_a__niwegbp"`,
+    );
+  });
+
+  it('should still expose the real class names of suppressed groups', () => {
+    expect(conflicting.classNames.variants.size.lg).toMatchInlineSnapshot(
+      `"recipes_conflicting_size_lg__niwegbf"`,
+    );
+    expect(conflicting.classNames.variants.tone.danger).toMatchInlineSnapshot(
+      `"recipes_conflicting_tone_danger__niwegbh"`,
+    );
+  });
+
+  it('should reject conflicts referencing unknown variant groups', () => {
+    expect(() =>
+      recipe({
+        variants: { size: { lg: { fontSize: 24 } } },
+        // @ts-expect-error — `tone` is not a variant group
+        conflicts: [['size', 'tone']],
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[Error: Invalid conflict in recipe: unknown variant group "tone".]`,
+    );
+  });
+
+  it('should reject a variant group conflicting with itself', () => {
+    expect(() =>
+      recipe({
+        variants: { size: { lg: { fontSize: 24 } } },
+        conflicts: [['size', 'size']],
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[Error: Invalid conflict in recipe: a variant group cannot conflict with itself ("size").]`,
+    );
   });
 });
